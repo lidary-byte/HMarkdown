@@ -87,14 +87,25 @@ export async function latexToPixelMap(latexText: string, latexMathTextSize: numb
   let buf: ArrayBuffer =
     await latexStringToImage(latexText, latexMathTextSize, latexMathTextColor, latexMathBackGroupColor,
       LatexMathColorFormat.COLOR_FORMAT_BGRA_8888, resPath)
-  let imageSource = image.createImageSource(buf)
-  // 图片pixelMap
-  let pixelMap = imageSource.createPixelMapSync()
-  let size: Size = pixelMap.getImageInfoSync().size
-  return {
-    pixelMap: pixelMap,
-    width: size.width,
-    height: size.height
+  const imageSource: image.ImageSource = image.createImageSource(buf)
+  let pixelMap: image.PixelMap | undefined
+  let result: LatexToPixelMap | undefined
+  try {
+    pixelMap = await imageSource.createPixelMap()
+    const size: image.Size = (await pixelMap.getImageInfo()).size
+    result = {
+      pixelMap: pixelMap,
+      width: size.width,
+      height: size.height
+    }
+    return result
+  } finally {
+    await imageSource.release().catch((err: BusinessError) => {
+      console.warn('Failed to release LaTeX image source: ' + err.message)
+    })
+    if (pixelMap && !result) {
+      await pixelMap.release()
+    }
   }
 }
 
